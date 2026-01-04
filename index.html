@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>💰 Money Calendar</title>
+</head>
+<body style="font-family:Arial;padding:20px;background:#e3f2fd">
+  <h1 style="color:#4CAF50;text-align:center">💰 Money Calendar</h1>
+
+  <div style="background:white;margin:20px auto;max-width:900px;padding:25px;border-radius:15px;box-shadow:0 5px 15px rgba(0,0,0,0.1)">
+    <div style="text-align:center;font-size:20px;margin-bottom:20px">
+      <span id="monthLabel" style="font-weight:bold"></span><br><br>
+      IN: <span id="inTotal" style="color:#4CAF50;font-weight:bold">£0.00</span> |
+      OUT: <span id="outTotal" style="color:#f44336;font-weight:bold">£0.00</span> |
+      Balance: <span id="balance" style="color:#2196F3;font-weight:bold">£0.00</span>
+    </div>
+
+    <div style="text-align:center;margin-bottom:15px">
+      <button onclick="changeMonth(-1)" style="padding:8px 18px;margin:0 5px">← Prev</button>
+      <button onclick="goToday()" style="padding:8px 18px;margin:0 5px">Today</button>
+      <button onclick="changeMonth(1)" style="padding:8px 18px;margin:0 5px">Next →</button>
+    </div>
+
+    <table style="width:100%;border-collapse:collapse;margin:0 auto">
+      <thead>
+        <tr style="background:#4CAF50;color:white">
+          <th style="padding:10px">Mon</th>
+          <th style="padding:10px">Tue</th>
+          <th style="padding:10px">Wed</th>
+          <th style="padding:10px">Thu</th>
+          <th style="padding:10px">Fri</th>
+          <th style="padding:10px">Sat</th>
+          <th style="padding:10px">Sun</th>
+        </tr>
+      </thead>
+      <tbody id="calendarBody">
+      </tbody>
+    </table>
+
+    <p style="text-align:center;color:#666;margin-top:15px">
+      Click any day → type <code>+50</code> (income) or <code>-20</code> (expense).
+    </p>
+  </div>
+
+  <script>
+    // State
+    let current = new Date(2026, 0, 1); // start at Jan 2026
+    let data = {};
+
+    try {
+      data = JSON.parse(localStorage.getItem("moneyCalendar") || "{}");
+    } catch (e) {
+      data = {};
+    }
+
+    function save() {
+      localStorage.setItem("moneyCalendar", JSON.stringify(data));
+    }
+
+    function formatDate(y, m, d) {
+      return y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+    }
+
+    function drawCalendar() {
+      const y = current.getFullYear();
+      const m = current.getMonth();
+      const first = new Date(y, m, 1);
+      const firstDow = (first.getDay() + 6) % 7; // make Monday = 0
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const tbody = document.getElementById("calendarBody");
+      const monthLabel = document.getElementById("monthLabel");
+
+      monthLabel.textContent = first.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+      let html = "";
+      let day = 1;
+      let dow = 0;
+
+      // Up to 6 weeks
+      for (let row = 0; row < 6; row++) {
+        html += "<tr>";
+        for (let col = 0; col < 7; col++) {
+          if (row === 0 && col < firstDow) {
+            html += '<td style="padding:18px;border:1px solid #ddd;background:#f9f9f9"></td>';
+          } else if (day > daysInMonth) {
+            html += '<td style="padding:18px;border:1px solid #ddd;background:#f9f9f9"></td>';
+          } else {
+            const key = formatDate(y, m, day);
+            const d = data[key] || { in: 0, out: 0 };
+            const net = d.in - d.out;
+            let bg = "#fff";
+            if (net > 0) bg = "#d4edda";
+            if (net < 0) bg = "#f8d7da";
+
+            html += `<td onclick="editDay('${key}')" style="padding:18px;border:1px solid #ddd;cursor:pointer;text-align:center;background:${bg}">
+              <div style="font-weight:bold;font-size:18px">${day}</div>
+              <div style="font-size:14px;color:#555">£${net.toFixed(1)}</div>
+            </td>`;
+            day++;
+          }
+          dow++;
+        }
+        html += "</tr>";
+        if (day > daysInMonth) break;
+      }
+
+      tbody.innerHTML = html;
+      updateTotals();
+    }
+
+    function editDay(key) {
+      const entry = data[key] || { in: 0, out: 0 };
+      const amountStr = prompt(
+        "Date: " + key +
+        "\\nCurrent IN: £" + entry.in.toFixed(2) +
+        " | OUT: £" + entry.out.toFixed(2) +
+        "\\n\\nType amount (+50 income, -20 expense):",
+        "0"
+      );
+      if (amountStr === null) return;
+      const num = parseFloat(amountStr);
+      if (isNaN(num)) return;
+      if (num > 0) entry.in += num; else entry.out += Math.abs(num);
+      data[key] = entry;
+      save();
+      drawCalendar();
+    }
+
+    function updateTotals() {
+      let totalIn = 0, totalOut = 0;
+      Object.values(data).forEach(e => {
+        totalIn += e.in;
+        totalOut += e.out;
+      });
+      document.getElementById("inTotal").textContent = "£" + totalIn.toFixed(2);
+      document.getElementById("outTotal").textContent = "£" + totalOut.toFixed(2);
+      document.getElementById("balance").textContent = "£" + (totalIn - totalOut).toFixed(2);
+    }
+
+    function changeMonth(delta) {
+      current.setMonth(current.getMonth() + delta);
+      drawCalendar();
+    }
+
+    function goToday() {
+      current = new Date();
+      current.setDate(1);
+      drawCalendar();
+    }
+
+    // Initial draw
+    drawCalendar();
+  </script>
+</body>
+</html>
+
